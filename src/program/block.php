@@ -30,6 +30,8 @@ function program_callback( $attributes ) {
     // Parse the link to include a class for success or exception
     $success = str_contains( $link, 'exception' ) ? 'api-exception' : 'api-success';
 
+    $link = esc_url( $link );
+
     $heading_tag = get_program_heading_tag( $attributes['headingTag'] );
 
     // Block attributes are stored as JSON, so post-content filtering does not sanitize them.
