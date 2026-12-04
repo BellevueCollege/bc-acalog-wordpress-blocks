@@ -1,55 +1,58 @@
+# ============================================================
+# azure-pipelines.yml — CI Pipeline
+# Extends shared templates from bc-wordpress-devops-templates.
+# ============================================================
+
 trigger:
   branches:
     include:
       - trunk
+  tags:
+    include:
+      - 'v*'
   paths:
     exclude:
       - azure-pipelines.yml
+      - azure-pipelines-release.yml
+
 pr:
+  drafts: false
   branches:
     include:
       - trunk
       - release-v*
       - hotfix-v*
-pool:
-    vmImage: ubuntu-latest
-  
-variables:
-    phpVersion: 8.2
-steps:
-- task: UseNode@1
-  inputs:
-    version: '24.x'
-  displayName: 'Install Node.js 24'
-- script: npm install -g npm@11.16.0
-  displayName: 'Force functinal NPM version'
-- task: Npm@1
-  inputs:
-    command: 'ci'
-- task: replacetokens@6
-  inputs:
-    targetFiles: 'plugin.php'
-    encoding: 'auto'
-    writeBOM: true
-    actionOnMissing: 'warn'
-    keepToken: false
-    actionOnNoFiles: 'continue'
-    enableTransforms: false
-    tokenPrefix: '#{'
-    tokenSuffix: '}#'
-    enableRecursion: false
-    useLegacyPattern: false
-    enableTelemetry: true
-- task: Npm@1
-  inputs:
-    command: 'custom'
-    customCommand: 'run build'
-- task: Npm@1
-  inputs:
-    command: 'custom'
-    customCommand: 'ci --omit=dev'
-- task: PublishPipelineArtifact@1
-  inputs:
-    targetPath: '$(Pipeline.Workspace)'
-    artifact: 'bc-acalog-wordpress-blocks'
-    publishLocation: 'pipeline'
+
+resources:
+  repositories:
+    - repository: templates
+      type: github
+      name: BellevueCollege/bc-wordpress-devops-templates
+      endpoint: github-service-connection
+
+extends:
+  template: templates/ci/plugin-ci.yml@templates
+  parameters:
+
+    pluginName: 'bc-acalog-wordpress-blocks'
+
+    runComposer: false
+
+    testEnvironments:
+      - name: KinstaCstage
+        displayName: 'Kinsta: CStage'
+        environment: kinsta-cstage
+        sshServiceConnection: cstage
+        variableGroup: kinsta-cstage
+
+    buildSteps:
+      - task: Npm@1
+        inputs:
+          command: 'custom'
+          customCommand: 'run build'
+        displayName: 'NPM Build'
+      - task: replacetokens@6
+        inputs:
+          sources: 'plugin.php'
+          addBOM: true
+        displayName: 'Inject Version into plugin.php'
